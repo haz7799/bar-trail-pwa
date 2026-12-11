@@ -50,12 +50,6 @@ body {
   color: var(--text);
 }
 
-.subtitle {
-  font-size: 0.8rem;
-  color: var(--text-light);
-  margin-top: 0.25rem;
-}
-
 .nav {
   display: flex;
   justify-content: space-around;
@@ -70,16 +64,41 @@ body {
 .nav-btn {
   background: none;
   border: none;
-  font-size: 0.9rem;
   color: var(--text-light);
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
+  padding: 0.6rem;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .nav-btn.active {
   background: var(--blue-light);
   color: var(--blue);
-  font-weight: 500;
+}
+
+.password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-wrap input {
+  flex: 1;
+  padding-right: 2.5rem;
+  font-family: inherit;
+  letter-spacing: 0.1em;
+}
+
+.eye-btn {
+  position: absolute;
+  right: 0.5rem;
+  background: none;
+  border: none;
+  color: var(--text-light);
+  cursor: pointer;
+  padding: 0.25rem;
+  display: flex;
 }
 
 main {
