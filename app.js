@@ -3,7 +3,7 @@ const app = {
   bars: [],
   drinks: [],
   theme: localStorage.getItem('theme') || 'blue',
-  GOOGLE_API_KEY: localStorage.getItem('google_api_key') || '',
+  GOOGLE_API_KEY: localStorage.getItem('google_api_key') || 'AIzaSyC_QEtGRmjhysPWMr_Ex7DxXvZM51dU2po',
   db: null,
   storage: null,
   ready: false,
