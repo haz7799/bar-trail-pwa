@@ -1,11 +1,11 @@
 {
   "name": "酒精路跑日記",
   "short_name": "路跑日記",
-  "description": "記錄你的 bar visiting 與品酒體驗 — 清楚系日蕾風",
+  "description": "記錄你的 bar visiting 與品酒體驗",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F8FBFF",
-  "theme_color": "#A8D5E5",
+  "background_color": "#F7FAFC",
+  "theme_color": "#5BA3D0",
   "orientation": "portrait",
   "icons": [
     {
