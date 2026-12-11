@@ -25,7 +25,6 @@ const app = {
     this.setupNav();
     this.registerSW();
 
-    // 初始化 Firebase
     if (typeof firebase === 'undefined') {
       console.error('Firebase SDK 未載入');
       this.render('bars');
@@ -88,7 +87,7 @@ const app = {
     if (this.bars.length === 0) {
       return `<div class="empty">還沒有酒吧<br>點「新增」開始記錄吧</div>`;
     }
-    return this.bars.map((bar, i) => `
+    return this.bars.map((bar) => `
       <div class="card">
         <h3>${bar.name}</h3>
         <p style="color:var(--text-light);font-size:0.9rem;margin:0.5rem 0">${bar.address || '地址未填'}</p>
@@ -152,6 +151,15 @@ const app = {
         <input id="hours" placeholder="營業時間">
         <button class="btn" onclick="app.saveBar()">手動儲存</button>
       </div>
+
+      <div class="card">
+        <h3>一鍵匯入 Google Takeout</h3>
+        <p style="font-size:0.85rem;color:var(--text-light);margin-bottom:0.75rem">
+          上傳 Saved Places.json 或清單 CSV，一次匯入所有地點
+        </p>
+        <input type="file" id="takeout-file" accept=".json,.csv" onchange="app.importTakeout(this)">
+        <div id="import-status" style="margin-top:0.5rem;font-size:0.85rem;"></div>
+      </div>
     `;
   },
 
@@ -190,6 +198,61 @@ const app = {
     } catch (e) {
       resultsEl.innerHTML = '搜尋失敗（請檢查 API Key 與網路）';
     }
+  },
+
+  async importTakeout(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const status = document.getElementById('import-status');
+    status.textContent = '讀取中...';
+
+    try {
+      const text = await file.text();
+      let places = [];
+
+      if (file.name.endsWith('.json')) {
+        const data = JSON.parse(text);
+        places = (data.features || data.places || []).map(p => ({
+          name: p.properties?.name || p.name || '未命名',
+          address: p.properties?.address || p.address || p.location || '',
+          phone: p.properties?.phone || '',
+          hours: ''
+        })).filter(p => p.name && p.name !== '未命名');
+      } else if (file.name.endsWith('.csv')) {
+        const lines = text.split('\n').slice(1);
+        places = lines.map(line => {
+          const [name, address] = line.split(',').map(s => s?.trim().replace(/^"|"$/g, ''));
+          return name ? { name, address: address || '', phone: '', hours: '' } : null;
+        }).filter(Boolean);
+      }
+
+      if (places.length === 0) {
+        status.textContent = '找不到可匯入的地點';
+        return;
+      }
+
+      status.textContent = `找到 ${places.length} 個地點，正在匯入...`;
+      let imported = 0;
+      for (const p of places) {
+        if (this.bars.some(b => b.name === p.name)) continue;
+        const data = {
+          name: p.name,
+          address: p.address,
+          phone: p.phone || '',
+          hours: p.hours || '',
+          visited: false,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+        const docRef = await this.db.collection('bars').add(data);
+        this.bars.push({ id: docRef.id, ...data });
+        imported++;
+      }
+      status.textContent = `成功匯入 ${imported} 間酒吧！`;
+      setTimeout(() => this.render('bars'), 800);
+    } catch (e) {
+      status.textContent = '匯入失敗：' + e.message;
+    }
+    input.value = '';
   },
 
   selectPlace(name, address) {
@@ -258,7 +321,6 @@ const app = {
       if (!file) return;
 
       try {
-        // 上傳到 Firebase Storage
         const fileName = `drinks/${Date.now()}_${file.name}`;
         const storageRef = this.storage.ref(fileName);
         const snapshot = await storageRef.put(file);
