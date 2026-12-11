@@ -1,6 +1,4 @@
 // 酒精路跑日記 — Firestore + Storage 版
-// 使用 Firebase Firestore 儲存資料，Storage 儲存照片
-
 const app = {
   bars: [],
   drinks: [],
@@ -10,7 +8,6 @@ const app = {
   storage: null,
   ready: false,
 
-  // ===== Firebase Config =====
   firebaseConfig: {
     apiKey: "AIzaSyAZ2GXfNcaQbeOFUW9NavQJlDDPTwLy2vM",
     authDomain: "bar-trail-ff1d2.firebaseapp.com",
@@ -47,7 +44,6 @@ const app = {
     try {
       const barsSnap = await this.db.collection('bars').get();
       this.bars = barsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-
       const drinksSnap = await this.db.collection('drinks').get();
       this.drinks = drinksSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     } catch (e) {
@@ -81,17 +77,12 @@ const app = {
   },
 
   renderBars() {
-    if (!this.ready && this.bars.length === 0) {
-      return `<div class="empty">載入中...</div>`;
-    }
-    if (this.bars.length === 0) {
-      return `<div class="empty">還沒有酒吧<br>點「新增」開始記錄吧</div>`;
-    }
-    return this.bars.map((bar) => `
+    if (!this.ready && this.bars.length === 0) return `<div class="empty">載入中...</div>`;
+    if (this.bars.length === 0) return `<div class="empty">還沒有酒吧<br>點「新增」開始記錄吧</div>`;
+    return this.bars.map(bar => `
       <div class="card">
         <h3>${bar.name}</h3>
         <p style="color:var(--text-light);font-size:0.9rem;margin:0.5rem 0">${bar.address || '地址未填'}</p>
-        <p style="font-size:0.85rem">${bar.phone || ''} ${bar.hours || ''}</p>
         <div style="margin-top:0.75rem">
           <button class="btn btn-secondary" onclick="app.markVisited('${bar.id}')">${bar.visited ? '已造訪 ✓' : '標記已去'}</button>
           <button class="btn" onclick="app.addDrink('${bar.id}')" style="margin-left:0.5rem">記錄飲品</button>
@@ -102,13 +93,10 @@ const app = {
 
   renderRoute() {
     const unvisited = this.bars.filter(b => !b.visited && b.address);
-    if (unvisited.length < 2) {
-      return `<div class="card"><p>至少需要 2 間有地址的酒吧才能規劃路線</p></div>`;
-    }
+    if (unvisited.length < 2) return `<div class="card"><p>至少需要 2 間有地址的酒吧才能規劃路線</p></div>`;
     return `
       <div class="card">
         <h3>智慧路線優化</h3>
-        <p style="margin:0.75rem 0;color:var(--text-light)">使用最近鄰 + 簡易 TSP 近似演算法</p>
         <button class="btn" onclick="app.optimizeRoute()">重新計算最優順序</button>
         <div id="route-list" style="margin-top:1rem"></div>
         <button class="btn btn-secondary" style="margin-top:1rem" onclick="app.openInMaps()">在 Google Maps 開啟</button>
@@ -118,9 +106,7 @@ const app = {
 
   renderGallery() {
     const visitedDrinks = this.drinks.filter(d => d.barName);
-    if (visitedDrinks.length === 0) {
-      return `<div class="empty">還沒有回憶<br>去酒吧後記錄飲品吧</div>`;
-    }
+    if (visitedDrinks.length === 0) return `<div class="empty">還沒有回憶<br>去酒吧後記錄飲品吧</div>`;
     return `
       <div class="gallery-grid">
         ${visitedDrinks.map(d => `
@@ -128,13 +114,13 @@ const app = {
             <img src="${d.photo || 'https://placehold.co/400x300/E8F4FC/5BA3D0?text=飲品'}" alt="${d.name}">
             <div class="gallery-info">
               <strong>${d.name}</strong><br>
-              ${d.barName} · ${d.flavour || ''}<br>
+              ${d.barName}<br>
               $${d.price || '-'}
             </div>
           </div>
         `).join('')}
       </div>
-      <button class="btn" style="margin-top:1rem;width:100%" onclick="app.shareGallery()">分享回憶到社交媒體</button>
+      <button class="btn" style="margin-top:1rem;width:100%" onclick="app.shareGallery()">分享</button>
     `;
   },
 
@@ -151,12 +137,9 @@ const app = {
         <input id="hours" placeholder="營業時間">
         <button class="btn" onclick="app.saveBar()">手動儲存</button>
       </div>
-
       <div class="card">
         <h3>一鍵匯入 Google Takeout</h3>
-        <p style="font-size:0.85rem;color:var(--text-light);margin-bottom:0.75rem">
-          上傳 Saved Places.json 或清單 CSV，一次匯入所有地點
-        </p>
+        <p style="font-size:0.85rem;color:var(--text-light);margin-bottom:0.75rem">上傳 Saved Places.json 或清單 CSV</p>
         <input type="file" id="takeout-file" accept=".json,.csv" onchange="app.importTakeout(this)">
         <div id="import-status" style="margin-top:0.5rem;font-size:0.85rem;"></div>
       </div>
@@ -168,15 +151,18 @@ const app = {
       <div class="card">
         <h3>設定</h3>
         <label>Google API Key（Places）</label>
-        <input id="api-key" value="${this.GOOGLE_API_KEY}" placeholder="貼上你的 API Key">
-        <button class="btn" onclick="app.saveApiKey()">儲存 Key</button>
+        <div class="password-wrap">
+          <input id="api-key" type="password" value="${this.GOOGLE_API_KEY}" placeholder="貼上你的 API Key">
+          <button class="eye-btn" onclick="app.toggleApiKey()" title="顯示/隱藏">
+            <svg id="eye-icon" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
+          </button>
+        </div>
+        <button class="btn" onclick="app.saveApiKey()">儲存</button>
         <hr style="margin:1rem 0;border:none;border-top:1px solid var(--border)">
         <h4>主題</h4>
         <button class="btn" onclick="app.setTheme('blue')">淡藍</button>
         <button class="btn btn-secondary" onclick="app.setTheme('white')">純白</button>
         <button class="btn" style="background:#4A90E2" onclick="app.setTheme('sky')">天空藍</button>
-        <hr style="margin:1rem 0;border:none;border-top:1px solid var(--border)">
-        <p style="font-size:0.85rem;color:var(--text-light)">資料已使用 Firestore + Storage 儲存</p>
       </div>
     `;
   },
@@ -196,7 +182,7 @@ const app = {
         `).join('');
       }
     } catch (e) {
-      resultsEl.innerHTML = '搜尋失敗（請檢查 API Key 與網路）';
+      resultsEl.innerHTML = '搜尋失敗';
     }
   },
 
@@ -205,44 +191,29 @@ const app = {
     if (!file) return;
     const status = document.getElementById('import-status');
     status.textContent = '讀取中...';
-
     try {
       const text = await file.text();
       let places = [];
-
       if (file.name.endsWith('.json')) {
         const data = JSON.parse(text);
         places = (data.features || data.places || []).map(p => ({
           name: p.properties?.name || p.name || '未命名',
-          address: p.properties?.address || p.address || p.location || '',
-          phone: p.properties?.phone || '',
-          hours: ''
+          address: p.properties?.address || p.address || '',
+          phone: p.properties?.phone || ''
         })).filter(p => p.name && p.name !== '未命名');
       } else if (file.name.endsWith('.csv')) {
         const lines = text.split('\n').slice(1);
         places = lines.map(line => {
           const [name, address] = line.split(',').map(s => s?.trim().replace(/^"|"$/g, ''));
-          return name ? { name, address: address || '', phone: '', hours: '' } : null;
+          return name ? { name, address: address || '' } : null;
         }).filter(Boolean);
       }
-
-      if (places.length === 0) {
-        status.textContent = '找不到可匯入的地點';
-        return;
-      }
-
+      if (places.length === 0) { status.textContent = '找不到可匯入的地點'; return; }
       status.textContent = `找到 ${places.length} 個地點，正在匯入...`;
       let imported = 0;
       for (const p of places) {
         if (this.bars.some(b => b.name === p.name)) continue;
-        const data = {
-          name: p.name,
-          address: p.address,
-          phone: p.phone || '',
-          hours: p.hours || '',
-          visited: false,
-          createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        };
+        const data = { name: p.name, address: p.address, phone: p.phone || '', hours: '', visited: false, createdAt: firebase.firestore.FieldValue.serverTimestamp() };
         const docRef = await this.db.collection('bars').add(data);
         this.bars.push({ id: docRef.id, ...data });
         imported++;
@@ -261,6 +232,18 @@ const app = {
     document.getElementById('search-results').innerHTML = '';
   },
 
+  toggleApiKey() {
+    const input = document.getElementById('api-key');
+    const icon = document.getElementById('eye-icon');
+    if (input.type === 'password') {
+      input.type = 'text';
+      icon.innerHTML = '<path fill="currentColor" d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/>';
+    } else {
+      input.type = 'password';
+      icon.innerHTML = '<path fill="currentColor" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>';
+    }
+  },
+
   saveApiKey() {
     this.GOOGLE_API_KEY = document.getElementById('api-key').value.trim();
     localStorage.setItem('google_api_key', this.GOOGLE_API_KEY);
@@ -271,7 +254,6 @@ const app = {
     const name = document.getElementById('name').value.trim();
     if (!name) return alert('請填寫名稱');
     if (!this.db) return alert('Firestore 未連線');
-
     const data = {
       name,
       address: document.getElementById('address').value,
@@ -280,7 +262,6 @@ const app = {
       visited: false,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     };
-
     try {
       const docRef = await this.db.collection('bars').add(data);
       this.bars.push({ id: docRef.id, ...data });
@@ -311,7 +292,6 @@ const app = {
     if (!name) return;
     const flavour = prompt('風味／口味') || '';
     const price = prompt('價格') || '';
-
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
@@ -319,26 +299,15 @@ const app = {
     input.onchange = async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-
       try {
         const fileName = `drinks/${Date.now()}_${file.name}`;
         const storageRef = this.storage.ref(fileName);
         const snapshot = await storageRef.put(file);
         const photoURL = await snapshot.ref.getDownloadURL();
-
-        const data = {
-          barName: bar.name,
-          name,
-          flavour,
-          price,
-          photo: photoURL,
-          date: new Date().toLocaleDateString('zh-Hant'),
-          createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        };
-
+        const data = { barName: bar.name, name, flavour, price, photo: photoURL, date: new Date().toLocaleDateString('zh-Hant'), createdAt: firebase.firestore.FieldValue.serverTimestamp() };
         const docRef = await this.db.collection('drinks').add(data);
         this.drinks.push({ id: docRef.id, ...data });
-        alert('已記錄（照片已上傳到 Storage）！');
+        alert('已記錄！');
         this.render('gallery');
       } catch (err) {
         alert('上傳失敗：' + err.message);
@@ -367,9 +336,7 @@ const app = {
 
   openInMaps() {
     const addresses = this.bars.filter(b => b.address).map(b => encodeURIComponent(b.address)).join('/');
-    if (addresses) {
-      window.open(`https://www.google.com/maps/dir/${addresses}`, '_blank');
-    }
+    if (addresses) window.open(`https://www.google.com/maps/dir/${addresses}`, '_blank');
   },
 
   setTheme(theme) {
@@ -380,11 +347,7 @@ const app = {
 
   shareGallery() {
     if (navigator.share) {
-      navigator.share({
-        title: '我的酒精路跑回憶',
-        text: '看看我最近去過的酒吧與品飲記錄',
-        url: window.location.href
-      });
+      navigator.share({ title: '我的酒精路跑回憶', text: '看看我最近去過的酒吧', url: window.location.href });
     } else {
       navigator.clipboard.writeText(window.location.href);
       alert('已複製連結');
@@ -392,9 +355,7 @@ const app = {
   },
 
   registerSW() {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js');
-    }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
   }
 };
 
