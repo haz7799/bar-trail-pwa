@@ -9,14 +9,14 @@ const app = {
   db: null,
   ready: false,
 
-  // ===== 請替換成你的 Firebase Config =====
+  // ===== Firebase Config =====
   firebaseConfig: {
-    apiKey: "YOUR_FIREBASE_API_KEY",
-    authDomain: "YOUR_PROJECT.firebaseapp.com",
-    projectId: "YOUR_PROJECT_ID",
-    storageBucket: "YOUR_PROJECT.appspot.com",
-    messagingSenderId: "YOUR_SENDER_ID",
-    appId: "YOUR_APP_ID"
+    apiKey: "AIzaSyAZ2GXfNcaQbeOFUW9NavQJlDDPTwLy2vM",
+    authDomain: "bar-trail-ff1d2.firebaseapp.com",
+    projectId: "bar-trail-ff1d2",
+    storageBucket: "bar-trail-ff1d2.firebasestorage.app",
+    messagingSenderId: "475597418401",
+    appId: "1:475597418401:web:a86d3af111b6044193e5e0"
   },
 
   async init() {
