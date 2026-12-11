@@ -1,5 +1,5 @@
-// 酒精路跑日記 — Firestore 版
-// 使用 Firebase Firestore 儲存資料
+// 酒精路跑日記 — Firestore + Storage 版
+// 使用 Firebase Firestore 儲存資料，Storage 儲存照片
 
 const app = {
   bars: [],
@@ -7,6 +7,7 @@ const app = {
   theme: localStorage.getItem('theme') || 'blue',
   GOOGLE_API_KEY: localStorage.getItem('google_api_key') || '',
   db: null,
+  storage: null,
   ready: false,
 
   // ===== Firebase Config =====
@@ -34,6 +35,7 @@ const app = {
     try {
       firebase.initializeApp(this.firebaseConfig);
       this.db = firebase.firestore();
+      this.storage = firebase.storage();
       await this.loadData();
       this.ready = true;
     } catch (e) {
@@ -166,7 +168,7 @@ const app = {
         <button class="btn btn-secondary" onclick="app.setTheme('white')">純白</button>
         <button class="btn" style="background:#4A90E2" onclick="app.setTheme('sky')">天空藍</button>
         <hr style="margin:1rem 0;border:none;border-top:1px solid var(--border)">
-        <p style="font-size:0.85rem;color:var(--text-light)">資料已使用 Firestore 儲存</p>
+        <p style="font-size:0.85rem;color:var(--text-light)">資料已使用 Firestore + Storage 儲存</p>
       </div>
     `;
   },
@@ -254,27 +256,31 @@ const app = {
     input.onchange = async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async () => {
+
+      try {
+        // 上傳到 Firebase Storage
+        const fileName = `drinks/${Date.now()}_${file.name}`;
+        const storageRef = this.storage.ref(fileName);
+        const snapshot = await storageRef.put(file);
+        const photoURL = await snapshot.ref.getDownloadURL();
+
         const data = {
           barName: bar.name,
           name,
           flavour,
           price,
-          photo: reader.result,
+          photo: photoURL,
           date: new Date().toLocaleDateString('zh-Hant'),
           createdAt: firebase.firestore.FieldValue.serverTimestamp()
         };
-        try {
-          const docRef = await this.db.collection('drinks').add(data);
-          this.drinks.push({ id: docRef.id, ...data });
-          alert('已記錄（含照片）！');
-          this.render('gallery');
-        } catch (err) {
-          alert('儲存失敗：' + err.message);
-        }
-      };
-      reader.readAsDataURL(file);
+
+        const docRef = await this.db.collection('drinks').add(data);
+        this.drinks.push({ id: docRef.id, ...data });
+        alert('已記錄（照片已上傳到 Storage）！');
+        this.render('gallery');
+      } catch (err) {
+        alert('上傳失敗：' + err.message);
+      }
     };
     input.click();
   },
