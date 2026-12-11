@@ -7,6 +7,7 @@ const app = {
   db: null,
   storage: null,
   ready: false,
+  placesService: null,
 
   firebaseConfig: {
     apiKey: "AIzaSyAZ2GXfNcaQbeOFUW9NavQJlDDPTwLy2vM",
@@ -38,6 +39,12 @@ const app = {
       console.error('Firebase 初始化失敗', e);
     }
     this.render('bars');
+  },
+
+  initGoogleMaps() {
+    if (window.google && google.maps && google.maps.places) {
+      this.placesService = new google.maps.places.PlacesService(document.createElement('div'));
+    }
   },
 
   async loadData() {
@@ -168,22 +175,30 @@ const app = {
   },
 
   async searchPlaces(query) {
-    if (!query || query.length < 2 || !this.GOOGLE_API_KEY) return;
+    if (!query || query.length < 2) return;
     const resultsEl = document.getElementById('search-results');
     resultsEl.innerHTML = '搜尋中...';
-    try {
-      const res = await fetch(`https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(query + ' bar')}&key=${this.GOOGLE_API_KEY}`);
-      const data = await res.json();
-      if (data.results) {
-        resultsEl.innerHTML = data.results.slice(0, 5).map(p => `
+
+    if (!this.placesService) {
+      resultsEl.innerHTML = 'Google Maps 尚未載入，請稍候再試';
+      return;
+    }
+
+    const request = {
+      query: query + ' bar'
+    };
+
+    this.placesService.textSearch(request, (results, status) => {
+      if (status === google.maps.places.PlacesServiceStatus.OK && results) {
+        resultsEl.innerHTML = results.slice(0, 5).map(p => `
           <div style="padding:0.5rem;border-bottom:1px solid var(--border);cursor:pointer" onclick="app.selectPlace('${p.name.replace(/'/g, "\\'")}', '${(p.formatted_address||'').replace(/'/g, "\\'")}')">
             <strong>${p.name}</strong><br><small>${p.formatted_address || ''}</small>
           </div>
         `).join('');
+      } else {
+        resultsEl.innerHTML = '找不到結果或搜尋失敗';
       }
-    } catch (e) {
-      resultsEl.innerHTML = '搜尋失敗';
-    }
+    });
   },
 
   async importTakeout(input) {
@@ -360,4 +375,5 @@ const app = {
 };
 
 window.app = app;
+window.initGoogleMaps = () => app.initGoogleMaps();
 app.init();
