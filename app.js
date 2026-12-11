@@ -1,23 +1,57 @@
-// 酒精路跑日記 — 擴充版
-// localStorage demo，可換 Firebase
+// 酒精路跑日記 — Firestore 版
+// 使用 Firebase Firestore 儲存資料
 
 const app = {
-  bars: JSON.parse(localStorage.getItem('bars') || '[]'),
-  drinks: JSON.parse(localStorage.getItem('drinks') || '[]'),
+  bars: [],
+  drinks: [],
   theme: localStorage.getItem('theme') || 'blue',
-  GOOGLE_API_KEY: localStorage.getItem('google_api_key') || '', // 請在設定填入
+  GOOGLE_API_KEY: localStorage.getItem('google_api_key') || '',
+  db: null,
+  ready: false,
 
-  init() {
-    this.applyTheme();
-    this.render('bars');
-    this.setupNav();
-    this.registerSW();
+  // ===== 請替換成你的 Firebase Config =====
+  firebaseConfig: {
+    apiKey: "YOUR_FIREBASE_API_KEY",
+    authDomain: "YOUR_PROJECT.firebaseapp.com",
+    projectId: "YOUR_PROJECT_ID",
+    storageBucket: "YOUR_PROJECT.appspot.com",
+    messagingSenderId: "YOUR_SENDER_ID",
+    appId: "YOUR_APP_ID"
   },
 
-  save() {
-    localStorage.setItem('bars', JSON.stringify(this.bars));
-    localStorage.setItem('drinks', JSON.stringify(this.drinks));
-    localStorage.setItem('theme', this.theme);
+  async init() {
+    this.applyTheme();
+    this.setupNav();
+    this.registerSW();
+
+    // 初始化 Firebase
+    if (typeof firebase === 'undefined') {
+      console.error('Firebase SDK 未載入');
+      this.render('bars');
+      return;
+    }
+
+    try {
+      firebase.initializeApp(this.firebaseConfig);
+      this.db = firebase.firestore();
+      await this.loadData();
+      this.ready = true;
+    } catch (e) {
+      console.error('Firebase 初始化失敗', e);
+    }
+    this.render('bars');
+  },
+
+  async loadData() {
+    try {
+      const barsSnap = await this.db.collection('bars').get();
+      this.bars = barsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+      const drinksSnap = await this.db.collection('drinks').get();
+      this.drinks = drinksSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    } catch (e) {
+      console.error('讀取資料失敗', e);
+    }
   },
 
   applyTheme() {
@@ -43,10 +77,12 @@ const app = {
       case 'add': content.innerHTML = this.renderAdd(); break;
       case 'settings': content.innerHTML = this.renderSettings(); break;
     }
-    this.bindEvents();
   },
 
   renderBars() {
+    if (!this.ready && this.bars.length === 0) {
+      return `<div class="empty">載入中...</div>`;
+    }
     if (this.bars.length === 0) {
       return `<div class="empty">還沒有酒吧<br>點「新增」開始記錄吧</div>`;
     }
@@ -56,8 +92,8 @@ const app = {
         <p style="color:var(--text-light);font-size:0.9rem;margin:0.5rem 0">${bar.address || '地址未填'}</p>
         <p style="font-size:0.85rem">${bar.phone || ''} ${bar.hours || ''}</p>
         <div style="margin-top:0.75rem">
-          <button class="btn btn-secondary" onclick="app.markVisited(${i})">${bar.visited ? '已造訪 ✓' : '標記已去'}</button>
-          <button class="btn" onclick="app.addDrink(${i})" style="margin-left:0.5rem">記錄飲品</button>
+          <button class="btn btn-secondary" onclick="app.markVisited('${bar.id}')">${bar.visited ? '已造訪 ✓' : '標記已去'}</button>
+          <button class="btn" onclick="app.addDrink('${bar.id}')" style="margin-left:0.5rem">記錄飲品</button>
         </div>
       </div>
     `).join('');
@@ -129,13 +165,12 @@ const app = {
         <button class="btn" onclick="app.setTheme('blue')">淡藍</button>
         <button class="btn btn-secondary" onclick="app.setTheme('white')">純白</button>
         <button class="btn" style="background:#4A90E2" onclick="app.setTheme('sky')">天空藍</button>
+        <hr style="margin:1rem 0;border:none;border-top:1px solid var(--border)">
+        <p style="font-size:0.85rem;color:var(--text-light)">資料已使用 Firestore 儲存</p>
       </div>
     `;
   },
 
-  bindEvents() {},
-
-  // ===== Google Places 搜尋 =====
   async searchPlaces(query) {
     if (!query || query.length < 2 || !this.GOOGLE_API_KEY) return;
     const resultsEl = document.getElementById('search-results');
@@ -167,74 +202,88 @@ const app = {
     alert('API Key 已儲存');
   },
 
-  saveBar() {
+  async saveBar() {
     const name = document.getElementById('name').value.trim();
     if (!name) return alert('請填寫名稱');
-    this.bars.push({
-      id: Date.now(),
+    if (!this.db) return alert('Firestore 未連線');
+
+    const data = {
       name,
       address: document.getElementById('address').value,
       phone: document.getElementById('phone').value,
       hours: document.getElementById('hours').value,
-      visited: false
-    });
-    this.save();
-    this.render('bars');
-    document.querySelector('[data-tab="bars"]').click();
+      visited: false,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+
+    try {
+      const docRef = await this.db.collection('bars').add(data);
+      this.bars.push({ id: docRef.id, ...data });
+      this.render('bars');
+      document.querySelector('[data-tab="bars"]').click();
+    } catch (e) {
+      alert('儲存失敗：' + e.message);
+    }
   },
 
-  markVisited(index) {
-    this.bars[index].visited = !this.bars[index].visited;
-    this.save();
-    this.render('bars');
+  async markVisited(id) {
+    const bar = this.bars.find(b => b.id === id);
+    if (!bar || !this.db) return;
+    const newVal = !bar.visited;
+    try {
+      await this.db.collection('bars').doc(id).update({ visited: newVal });
+      bar.visited = newVal;
+      this.render('bars');
+    } catch (e) {
+      alert('更新失敗');
+    }
   },
 
-  // ===== 相機拍照 =====
-  addDrink(barIndex) {
-    const bar = this.bars[barIndex];
+  async addDrink(barId) {
+    const bar = this.bars.find(b => b.id === barId);
+    if (!bar) return;
     const name = prompt('飲品名稱');
     if (!name) return;
     const flavour = prompt('風味／口味') || '';
     const price = prompt('價格') || '';
 
-    // 開啟相機
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
     input.capture = 'environment';
-    input.onchange = (e) => {
+    input.onchange = async (e) => {
       const file = e.target.files[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = () => {
-          this.drinks.push({
-            id: Date.now(),
-            barName: bar.name,
-            name,
-            flavour,
-            price,
-            photo: reader.result, // base64
-            date: new Date().toLocaleDateString('zh-Hant')
-          });
-          this.save();
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const data = {
+          barName: bar.name,
+          name,
+          flavour,
+          price,
+          photo: reader.result,
+          date: new Date().toLocaleDateString('zh-Hant'),
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+        try {
+          const docRef = await this.db.collection('drinks').add(data);
+          this.drinks.push({ id: docRef.id, ...data });
           alert('已記錄（含照片）！');
           this.render('gallery');
-        };
-        reader.readAsDataURL(file);
-      }
+        } catch (err) {
+          alert('儲存失敗：' + err.message);
+        }
+      };
+      reader.readAsDataURL(file);
     };
     input.click();
   },
 
-  // ===== 智慧路線優化（最近鄰 + 簡易 TSP）=====
   optimizeRoute() {
     const list = this.bars.filter(b => b.address && !b.visited);
     if (list.length < 2) return;
-
-    // 簡易最近鄰演算法
     const optimized = this.nearestNeighbor(list);
     document.getElementById('route-list').innerHTML = optimized.map((b, i) => `<div>${i+1}. ${b.name}</div>`).join('');
-    // 可再接 Google Directions API 做真實距離優化
   },
 
   nearestNeighbor(bars) {
@@ -242,7 +291,6 @@ const app = {
     const result = [bars[0]];
     const remaining = bars.slice(1);
     while (remaining.length) {
-      // 這裡用名稱長度當簡易距離示意（實際應用地圖距離）
       remaining.sort((a, b) => a.name.length - b.name.length);
       result.push(remaining.shift());
     }
@@ -259,7 +307,7 @@ const app = {
   setTheme(theme) {
     this.theme = theme;
     this.applyTheme();
-    this.save();
+    localStorage.setItem('theme', theme);
   },
 
   shareGallery() {
